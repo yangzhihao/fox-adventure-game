@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小狐去哪 - Fox Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+        
+        .game-container {
+            text-align: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .game-info {
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+        
+        .maze-container {
+            display: inline-block;
+            background: #2c3e50;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        .maze {
+            display: grid;
+            grid-template-columns: repeat(10, 40px);
+            grid-template-rows: repeat(10, 40px);
+            gap: 2px;
+            background: #34495e;
+            padding: 5px;
+            border-radius: 5px;
+        }
+        
+        .cell {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .wall {
+            background: #7f8c8d;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        .path {
+            background: #ecf0f1;
+        }
+        
+        .fox {
+            background: #e67e22;
+            animation: bounce 0.5s ease;
+        }
+        
+        .goal {
+            background: #f39c12;
+            animation: pulse 1s infinite;
+        }
+        
+        .visited {
+            background: #3498db;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .controls {
+            margin-top: 20px;
+        }
+        
+        .btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(231, 76, 60, 0.6);
+        }
+        
+        .instructions {
+            margin-top: 20px;
+            font-size: 1em;
+            line-height: 1.6;
+        }
+        
+        .score {
+            font-size: 1.5em;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        
+        .message {
+            font-size: 1.3em;
+            margin: 15px 0;
+            min-height: 30px;
+            font-weight: bold;
+        }
+        
+        .success {
+            color: #2ecc71;
+            animation: celebrate 1s ease;
+        }
+        
+        @keyframes celebrate {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🦊 小狐去哪</h1>
+        
+        <div class="game-info">
+            <div class="score">步数: <span id="moves">0</span> | 最佳: <span id="best">-</span></div>
+            <div class="message" id="message">帮助小狐狸找到回家的路！</div>
+        </div>
+        
+        <div class="maze-container">
+            <div class="maze" id="maze"></div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn" onclick="moveFox('up')">⬆️ 上</button>
+            <button class="btn" onclick="moveFox('down')">⬇️ 下</button>
+            <button class="btn" onclick="moveFox('left')">⬅️ 左</button>
+            <button class="btn" onclick="moveFox('right')">➡️ 右</button>
+            <button class="btn" onclick="resetGame()">🔄 重新开始</button>
+        </div>
+        
+        <div class="instructions">
+            <p><strong>游戏说明：</strong></p>
+            <p>🦊 小狐狸迷路了，请你帮助它找到金色的家！</p>
+            <p>🏠 金色的格子就是小狐狸的家</p>
+            <p>🎮 使用方向按钮或键盘方向键控制小狐狸移动</p>
+            <p>⭐ 尽量用最少的步数完成挑战！</p>
+        </div>
+    </div>
+
+    <script>
+        class FoxGame {
+            constructor() {
+                this.mazeSize = 10;
+                this.foxPos = { x: 1, y: 1 };
+                this.goalPos = { x: 8, y: 8 };
+                this.moves = 0;
+                this.bestScore = localStorage.getItem('foxGameBestScore') || '-';
+                this.maze = this.generateMaze();
+                this.gameWon = false;
+                
+                this.init();
+            }
+            
+            init() {
+                this.renderMaze();
+                this.updateScore();
+                this.updateMessage('帮助小狐狸找到回家的路！');
+                this.setupKeyboardControls();
+            }
+            
+            generateMaze() {
+                const maze = [];
+                
+                // 创建基础迷宫（1=墙，0=路）
+                for (let y = 0; y < this.mazeSize; y++) {
+                    maze[y] = [];
+                    for (let x = 0; x < this.mazeSize; x++) {
+                        // 边界是墙
+                        if (x === 0 || x === this.mazeSize - 1 || y === 0 || y === this.mazeSize - 1) {
+                            maze[y][x] = 1;
+                        } else {
+                            maze[y][x] = 0;
+                        }
+                    }
+                }
+                
+                // 添加一些内部墙壁，创造迷宫效果
+                const walls = [
+                    [2, 2], [2, 3], [2, 4], [3, 2], [4, 2],
+                    [5, 3], [5, 4], [5, 5], [6, 5], [7, 5],
+                    [3, 6], [4, 6], [6, 7], [7, 7], [3, 7],
+                    [1, 5], [2, 5], [7, 3], [8, 3], [4, 4]
+                ];
+                
+                walls.forEach(([x, y]) => {
+                    if (maze[y] && maze[y][x] !== undefined) {
+                        maze[y][x] = 1;
+                    }
+                });
+                
+                // 确保起点和终点是通路
+                maze[1][1] = 0;
+                maze[8][8] = 0;
+                
+                return maze;
+            }
+            
+            renderMaze() {
+                const mazeElement = document.getElementById('maze');
+                mazeElement.innerHTML = '';
+                
+                for (let y = 0; y < this.mazeSize; y++) {
+                    for (let x = 0; x < this.mazeSize; x++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.id = `cell-${x}-${y}`;
+                        
+                        if (this.maze[y][x] === 1) {
+                            cell.classList.add('wall');
+                            cell.innerHTML = '🧱';
+                        } else {
+                            cell.classList.add('path');
+                            
+                            // 检查是否是狐狸位置
+                            if (x === this.foxPos.x && y === this.foxPos.y) {
+                                cell.classList.add('fox');
+                                cell.innerHTML = '🦊';
+                            }
+                            // 检查是否是目标位置
+                            else if (x === this.goalPos.x && y === this.goalPos.y) {
+                                cell.classList.add('goal');
+                                cell.innerHTML = '🏠';
+                            }
+                            // 检查是否访问过
+                            else if (cell.classList.contains('visited')) {
+                                cell.innerHTML = '👣';
+                            }
+                        }
+                        
+                        mazeElement.appendChild(cell);
+                    }
+                }
+            }
+            
+            move(direction) {
+                if (this.gameWon) return;
+                
+                let newX = this.foxPos.x;
+                let newY = this.foxPos.y;
+                
+                switch (direction) {
+                    case 'up':
+                        newY--;
+                        break;
+                    case 'down':
+                        newY++;
+                        break;
+                    case 'left':
+                        newX--;
+                        break;
+                    case 'right':
+                        newX++;
+                        break;
+                }
+                
+                // 检查是否可以移动
+                if (this.canMoveTo(newX, newY)) {
+                    // 标记当前位置为已访问
+                    const currentCell = document.getElementById(`cell-${this.foxPos.x}-${this.foxPos.y}`);
+                    if (currentCell && !currentCell.classList.contains('goal')) {
+                        currentCell.classList.add('visited');
+                        currentCell.innerHTML = '👣';
+                    }
+                    
+                    // 更新狐狸位置
+                    this.foxPos.x = newX;
+                    this.foxPos.y = newY;
+                    this.moves++;
+                    
+                    // 检查是否到达目标
+                    if (this.foxPos.x === this.goalPos.x && this.foxPos.y === this.goalPos.y) {
+                        this.winGame();
+                    } else {
+                        this.updateMessage('继续寻找小狐狸的家！');
+                    }
+                    
+                    this.renderMaze();
+                    this.updateScore();
+                } else {
+                    this.updateMessage('不能往这个方向走，那里有墙！');
+                }
+            }
+            
+            canMoveTo(x, y) {
+                // 检查边界
+                if (x < 0 || x >= this.mazeSize || y < 0 || y >= this.mazeSize) {
+                    return false;
+                }
+                
+                // 检查是否是墙
+                return this.maze[y][x] === 0;
+            }
+            
+            winGame() {
+                this.gameWon = true;
+                this.updateMessage(`🎉 恭喜！小狐狸回家了！用了 ${this.moves} 步！`, 'success');
+                
+                // 更新最佳成绩
+                if (this.bestScore === '-' || this.moves < parseInt(this.bestScore)) {
+                    this.bestScore = this.moves;
+                    localStorage.setItem('foxGameBestScore', this.moves);
+                    this.updateMessage(`🎉 恭喜！小狐狸回家了！用了 ${this.moves} 步！创造了新纪录！`, 'success');
+                }
+                
+                // 庆祝动画
+                this.celebrate();
+            }
+            
+            celebrate() {
+                const maze = document.getElementById('maze');
+                maze.style.animation = 'celebrate 1s ease';
+                setTimeout(() => {
+                    maze.style.animation = '';
+                }, 1000);
+            }
+            
+            reset() {
+                this.foxPos = { x: 1, y: 1 };
+                this.moves = 0;
+                this.gameWon = false;
+                this.maze = this.generateMaze();
+                this.renderMaze();
+                this.updateScore();
+                this.updateMessage('帮助小狐狸找到回家的路！');
+            }
+            
+            updateScore() {
+                document.getElementById('moves').textContent = this.moves;
+                document.getElementById('best').textContent = this.bestScore;
+            }
+            
+            updateMessage(text, className = '') {
+                const messageElement = document.getElementById('message');
+                messageElement.textContent = text;
+                messageElement.className = 'message';
+                if (className) {
+                    messageElement.classList.add(className);
+                }
+            }
+            
+            setupKeyboardControls() {
+                document.addEventListener('keydown', (e) => {
+                    switch (e.key) {
+                        case 'ArrowUp':
+                        case 'w':
+                        case 'W':
+                            e.preventDefault();
+                            this.move('up');
+                            break;
+                        case 'ArrowDown':
+                        case 's':
+                        case 'S':
+                            e.preventDefault();
+                            this.move('down');
+                            break;
+                        case 'ArrowLeft':
+                        case 'a':
+                        case 'A':
+                            e.preventDefault();
+                            this.move('left');
+                            break;
+                        case 'ArrowRight':
+                        case 'd':
+                        case 'D':
+                            e.preventDefault();
+                            this.move('right');
+                            break;
+                        case 'r':
+                        case 'R':
+                            e.preventDefault();
+                            this.reset();
+                            break;
+                    }
+                });
+            }
+        }
+        
+        // 全局变量和游戏实例
+        let game;
+        
+        // 初始化游戏
+        window.addEventListener('load', () => {
+            game = new FoxGame();
+        });
+        
+        // 全局函数供HTML调用
+        function moveFox(direction) {
+            game.move(direction);
+        }
+        
+        function resetGame() {
+            game.reset();
+        }
+    </script>
+</body>
+</html>
